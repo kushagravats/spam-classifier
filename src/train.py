@@ -1,46 +1,40 @@
-import joblib
-from sklearn.feature_extraction.text import TfidfVectorizer
-from sklearn.svm import LinearSVC
-from sklearn.pipeline import Pipeline
-from sklearn.metrics import classification_report, confusion_matrix
-from data_loader import load_data
-from preprocess import clean_text
+from src.models.naive_bayes import train_naive_bayes
+from src.models.logistic_regression import train_logistic_regression
+from src.models.svm import train_svm
 
-def main():
-    print("Loading dataset...")
-    X_train, X_test, y_train, y_test = load_data()
+def compare_models():
+    results = {}
 
-    print("Cleaning text (preprocessing)...")
-    X_train = X_train.apply(clean_text)
-    X_test = X_test.apply(clean_text)
+    models = {
+        'naive_bayes': train_naive_bayes,
+        'logistic_regression': train_logistic_regression,
+        'svm': train_svm
+    }
 
-    print("Creating TF-IDF + SVM Pipeline...")
-    pipeline = Pipeline([
-    ('tfidf', TfidfVectorizer(
-        max_features=12000,
-        ngram_range=(1, 3)     
-    )),
-    ('clf', LinearSVC(
-        C=0.5,             
-        class_weight='balanced',
-        max_iter=20000
-    ))
-])
+    for model_name, train_func in models.items():
+        print(f"\n\nTraining {model_name}...")
 
-    print("Training model...")
-    pipeline.fit(X_train, y_train)
+        try:
+            accuracy = train_func()
+            if accuracy is None:
+                print(f"Warning: {model_name} returned None for accuracy, setting to 0.0")
+                accuracy = 0.0
 
-    print("Evaluating model...")
-    preds = pipeline.predict(X_test)
+        except Exception as e:
+            
+            print(f"Error encountered while training {model_name}: {e}")
+            accuracy = 0.0
+        results[model_name] = accuracy
 
-    print("Classification Report:")
-    print(classification_report(y_test, preds))
+    print("\n" + "="*60)
+    print("FINAL COMPARISON")
+    
+    for model_name, acc in sorted(results.items(), key=lambda item: item[1], reverse=True):
+        print(f"{model_name:20s}: {acc:.2%}")
 
-    print("Confusion Matrix:")
-    print(confusion_matrix(y_test, preds))
+    best_model = max(results, key=results.get)
+    print(f"\nBest Model: {best_model} ({results[best_model]:.2%})")
 
-    joblib.dump(pipeline, 'models/svm_spam_pipeline.joblib')
-    print("Model saved in models/svm_spam_pipeline.joblib")
 
 if __name__ == "__main__":
-    main()
+    compare_models()
